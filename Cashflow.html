@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>優雅生活日常記帳</title>
+<style>
+:root {
+--bg: #1A1208;
+--card: #261C10;
+--accent: #E8673C;
+--text: #F2E8D5;
+--sub: #B8956A;
+--income: #4CAF50;
+--expense: #E8673C;
+--warning: #FF5722;
+--gold: #F5C87A;
+}
+body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, "Microsoft JhengHei", sans-serif; padding-bottom: 60px; }
+header { padding: 25px 20px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: space-between; align-items: center; }
+h1 { margin: 0; font-size: 22px; color: #F5C87A; letter-spacing: 1px; }
+
+.tabs { display: flex; background: rgba(0,0,0,0.2); margin: 15px; border-radius: 10px; padding: 4px; }
+.tab { flex: 1; text-align: center; padding: 12px; font-size: 14px; color: var(--sub); cursor: pointer; border-radius: 8px; transition: all 0.2s; }
+.tab.active { background: var(--accent); color: white; font-weight: bold; }
+
+.container { padding: 0 15px; }
+.card { background: var(--card); border-radius: 12px; padding: 15px; margin-bottom: 15px; border: 1px solid rgba(255,255,255,0.05); }
+
+/* 水位大卡片 */
+.total-wealth-card { background: linear-gradient(135deg, #362615 0%, #261C10 100%); border: 1px solid var(--gold); border-radius: 12px; padding: 18px; margin-bottom: 15px; text-align: center; }
+
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+.grid-3 .card { margin-bottom: 0; padding: 12px 10px; text-align: center; }
+.stat-val { font-size: 15px; font-weight: 700; color: #F5C87A; margin-top: 5px; word-break: break-all; }
+
+.quick-tag-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 15px; }
+.quick-tag-btn { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px 4px; font-size: 13px; color: var(--text); cursor: pointer; text-align: center; }
+.quick-tag-btn:active { background: var(--accent); }
+
+.type-selector { display: flex; gap: 10px; margin-bottom: 15px; }
+.type-btn { flex: 1; padding: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.05); color: #8899AA; cursor: pointer; font-weight: bold; text-align: center; font-size: 15px; }
+.type-btn.active.exp { background: var(--expense); color: white; border-color: var(--expense); }
+.type-btn.active.inc { background: var(--income); color: white; border-color: var(--income); }
+
+.form-group { margin-bottom: 15px; }
+label { display: block; font-size: 13px; color: #B8956A; margin-bottom: 6px; font-weight: 500; }
+input, select { width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); padding: 12px; border-radius: 8px; color: white; font-size: 15px; outline: none; }
+
+button.btn { width: 100%; background: var(--accent); color: white; border: none; padding: 14px; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; letter-spacing: 1px; }
+button.btn-sub { background: rgba(255,255,255,0.08); color: var(--sub); border: 1px solid rgba(255,255,255,0.1); padding: 6px 12px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+.btn-del { background: rgba(232,103,60,0.15); color: #E8673C; border: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+
+.item-row { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+.item-icon { width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; margin-right: 12px; background: rgba(255,255,255,0.04); }
+
+.notify-banner { background: rgba(245,200,122,0.08); border-left: 4px solid var(--gold); border-radius: 4px 12px 12px 4px; padding: 12px; margin-bottom: 15px; font-size: 13px; line-height: 1.5; color: #F5C87A; }
+.feedback-toast { display: none; background: #2A2415; border: 1px solid var(--gold); border-radius: 8px; padding: 12px; margin-bottom: 15px; font-size: 13px; line-height: 1.4; text-align: center; }
+
+/* 比較區塊 */
+.compare-box { background: rgba(255,255,255,0.02); border-radius: 8px; padding: 10px; margin-top: 10px; font-size: 13px; border: 1px dashed rgba(255,255,255,0.05); }
+</style>
+</head>
+<body>
+
+<header>
+<div>
+<h1>優雅生活記帳 ☕</h1>
+<div style="font-size: 12px; color: var(--sub); margin-top: 4px;">簡單記帳，輕盈生活</div>
+</div>
+</header>
+
+<div class="tabs">
+<div class="tab active" id="tab-dash" onclick="switchTab('dash')">📊 財務概要</div>
+<div class="tab" id="tab-add" onclick="switchTab('add')">✍️ 記一筆</div>
+<div class="tab" id="tab-fixed" onclick="switchTab('fixed')">📅 定期/年繳</div>
+<div class="tab" id="tab-list" onclick="switchTab('list')">📋 歷史明細</div>
+</div>
+
+<div class="container">
+<div class="feedback-toast" id="systemFeedback"></div>
+
+<div id="page-dash">
+<div class="notify-banner" id="billNotification">📅 帳單天眼：未來 7 天無待繳固定帳單。</div>
+
+<div class="total-wealth-card">
+<label style="color: var(--gold); font-size: 14px; font-weight: bold; letter-spacing: 1px;">💰 目前累積存款總額</label>
+<div id="totalWealth" style="font-size: 26px; font-weight: 800; color: #FFF; margin-top: 8px; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">NT$ 0</div>
+</div>
+
+<div style="font-size: 14px; color:#F5C87A; font-weight:bold; margin-left:5px; margin-bottom:8px;">本月收支水位</div>
+<div class="grid-3">
+<div class="card"><label>本月收入</label><div class="stat-val" id="monthInc" style="color:var(--income);">NT$ 0</div></div>
+<div class="card"><label>本月支出</label><div class="stat-val" id="monthExp" style="color:var(--expense);">NT$ 0</div></div>
+<div class="card"><label>本月剩餘</label><div class="stat-val" id="monthNet">NT$ 0</div></div>
+</div>
+
+<div class="card">
+<label>📈 開銷大對比（跟上個月相比）</label>
+<div class="compare-box" id="compareContainer">
+</div>
+</div>
+
+<div class="card" style="margin-top: 10px;">
+<label>💡 媽媽的溫馨小語</label>
+<div style="font-size: 14px; line-height: 1.5; color: #F2E8D5; margin-top: 8px; font-style: italic;" id="sloganText">
+「錢沒有不見，只是變成妳喜歡的樣子。今天也辛苦了！」
+</div>
+</div>
+</div>
+
+<div id="page-add" style="display:none;">
+<div class="card">
+<label>⚡ 快捷輸入（點擊直接帶入項目與金額）</label>
+<div class="quick-tag-grid" id="quickTagGrid"></div>
+
+<div class="form-group">
+<label>收支類型</label>
+<div class="type-selector">
+<div class="type-btn active exp" id="btn-type-expense" onclick="setEntryType('expense')">🔴 支出開銷</div>
+<div class="type-btn inc" id="btn-type-income" onclick="setEntryType('income')">🟢 收入進帳</div>
+</div>
+</div>
+
+<div class="form-group">
+<label>記帳日期</label>
+<input type="date" id="f-date">
+</div>
+
+<div class="form-group">
+<label>金額 (台幣)</label>
+<input type="number" id="f-amount" placeholder="0" pattern="\d*">
+</div>
+
+<div class="form-group">
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+<label>分類項目</label>
+<div style="display:flex; gap:6px;">
+<button class="btn-sub" onclick="popAddCat()">＋ 新增項目</button>
+<button class="btn-sub" style="background:rgba(232,103,60,0.12);" onclick="popDelCat()">－ 刪除</button>
+</div>
+</div>
+<select id="f-cat"></select>
+</div>
+
+<div class="form-group">
+<label>備註說明</label>
+<input type="text" id="f-desc" placeholder="例如：跟朋友聚餐、全聯買菜">
+</div>
+
+<button class="btn" onclick="addEntry()">確認儲存</button>
+</div>
+</div>
+
+<div id="page-fixed" style="display:none;">
+<div class="card">
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+<label style="font-size:15px; color:var(--gold);">📋 常態固定帳單 / 保險年繳提醒</label>
+<button class="btn-sub" onclick="addFixedBill()">＋ 新增提醒</button>
+</div>
+<div id="fixedBillsGrid"></div>
+</div>
+</div>
+
+<div id="page-list" style="display:none;">
+<div class="card" style="padding: 10px 15px;" id="list-container"></div>
+<div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin: 15px 0;">
+<button class="btn-sub" style="background:#4CAF5020; color:white; padding:12px;" onclick="copyTodayToClipboard()">📋 複製今日文字</button>
+<button class="btn-sub" style="background:#2196F320; color:white; padding:12px;" onclick="exportToCSV()">📊 匯出備份 (CSV)</button>
+</div>
+</div>
+</div>
+
+<script>
+// 儲存於 localStorage，允許自定義增刪
+let categories = JSON.parse(localStorage.getItem("mom_categories")) || {
+expense: {
+grocery: { label: "🛒 菜市場全聯" },
+food: { label: "🍖 日常外食" },
+housing: { label: "🏠 房屋水電" },
+insurance: { label: "🛡️ 保險保費" },
+medical: { label: "🩺 健保醫療" },
+transport: { label: "🚗 交通油資" },
+other: { label: "📦 其他雜支" }
+},
+income: {
+salary: { label: "💰 薪資收入" },
+dividend: { label: "📈 投資配息" },
+other_inc: { label: "📦 其他收入" }
+}
+};
+
+// 媽媽常用的快捷鍵
+let quickTags = [
+{ label: "🛒 全聯買菜", type: "expense", amount: 500, category: "grocery", desc: "食材採買" },
+{ label: "🍖 日常外食", type: "expense", amount: 150, category: "food", desc: "便當午餐" },
+{ label: "☕ 下午茶", type: "expense", amount: 80, category: "food", desc: "咖啡點心" },
+{ label: "🩺 診所看病", type: "expense", amount: 200, category: "medical", desc: "拿藥掛號" },
+{ label: "🚗 機車加滿油", type: "expense", amount: 120, category: "transport", desc: "日常代步" },
+{ label: "📈 收到股息", type: "income", amount: 5000, category: "dividend", desc: "投資配息進帳" }
+];
+
+let entries = JSON.parse(localStorage.getItem("mom_entries")) || [];
+
+// 帳單升級：支援 'monthly' (每月幾號) 與 'yearly' (每年幾月幾號)
+let fixedBills = JSON.parse(localStorage.getItem("mom_fixed_bills")) || [
+{ id: 1, type: "monthly", name: "手機電話費", amount: 699, month: 0, day: 15 },
+{ id: 2, type: "yearly", name: "南山人壽保單", amount: 36000, month: 11, day: 15 }, // 11月15日
+{ id: 3, type: "yearly", name: "機車牌照稅", amount: 450, month: 4, day: 15 }   // 4月15日
+];
+
+let currentFormType = 'expense';
+
+const warmSlogans = [
+"錢沒有不見，只是變成妳喜歡的樣子。今天也辛苦了！🍵",
+"記錄生活也是一種優雅，今天給自己按個讚吧！✨",
+"知足常樂，能省則省，能花則花，身體健康最重要。❤️",
+"今天又是精打細算、充滿智慧的一天！🌟"
+];
+
+function initDatePicker() {
+document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+}
+
+function saveAll() {
+localStorage.setItem("mom_entries", JSON.stringify(entries));
+localStorage.setItem("mom_fixed_bills", JSON.stringify(fixedBills));
+localStorage.setItem("mom_categories", JSON.stringify(categories));
+render();
+}
+
+function switchTab(t) {
+['dash', 'add', 'fixed', 'list'].forEach(p => document.getElementById(`page-${p}`).style.display = 'none');
+['dash', 'add', 'fixed', 'list'].forEach(p => document.getElementById(`tab-${p}`).classList.remove('active'));
+document.getElementById(`page-${t}`).style.display = 'block';
+document.getElementById(`tab-${t}`).classList.add('active');
+}
+
+function setEntryType(type) {
+currentFormType = type;
+document.getElementById('btn-type-expense').classList.toggle('active', type === 'expense');
+document.getElementById('btn-type-income').classList.toggle('active', type === 'income');
+renderDropdowns();
+}
+
+function renderDropdowns() {
+const catSelect = document.getElementById('f-cat'); catSelect.innerHTML = '';
+Object.keys(categories[currentFormType]).forEach(k => {
+catSelect.innerHTML += `<option value="${k}">${categories[currentFormType][k].label}</option>`;
+});
+}
+
+function popAddCat() {
+const icon = prompt("請輸入分類的小圖標 Emoji（例如：🐱、🌸、💸）：", "📦") || "📦";
+const name = prompt("請輸入全新的分類名稱（例如：養貓日常、股票投資）：");
+if(!name) return;
+const key = "custom_" + Date.now();
+categories[currentFormType][key] = { label: `${icon} ${name}` };
+saveAll();
+renderDropdowns();
+showToast(`🎉 成功新增分類：${name}`);
+}
+
+function popDelCat() {
+const select = document.getElementById('f-cat');
+const key = select.value;
+const text = select.options[select.selectedIndex].text;
+if(confirm(`確定要把「${text}」這個分類完全刪除嗎？\n（已被記錄的舊帳不會消失，請放心）`)) {
+delete categories[currentFormType][key];
+saveAll();
+renderDropdowns();
+showToast(`🗑️ 已刪除分類`);
+}
+}
+
+function useQuickTag(idx) {
+const t = quickTags[idx];
+setEntryType(t.type);
+document.getElementById('f-amount').value = t.amount;
+document.getElementById('f-desc').value = t.desc;
+if(categories[t.type][t.category]) document.getElementById('f-cat').value = t.category;
+showToast(`⚡ 已帶入「${t.label}」`);
+}
+
+function addEntry() {
+const date = document.getElementById('f-date').value;
+const amount = parseInt(document.getElementById('f-amount').value, 10);
+let desc = document.getElementById('f-desc').value.trim();
+const cat = document.getElementById('f-cat').value;
+
+if (!date || isNaN(amount) || amount <= 0) { alert("請輸入正確的金額喔！"); return; }
+if (!desc) desc = "日常開銷";
+
+entries.push({ id: Date.now(), date, type: currentFormType, category: cat, desc, amount });
+showToast("🎉 記帳成功！做得好！");
+
+document.getElementById('f-amount').value = '';
+document.getElementById('f-desc').value = '';
+initDatePicker(); saveAll(); switchTab('dash');
+}
+
+function delEntry(id) { if(confirm("確定要刪除這筆紀錄嗎？")) { entries = entries.filter(e => e.id !== id); saveAll(); } }
+
+// 新增定期或年繳項目
+function addFixedBill() {
+const choice = prompt("請輸入數字選擇週期：\n1. 每月固定扣款\n2. 每年特定日子扣款(保險/稅金)", "1");
+if(choice !== "1" && choice !== "2") return;
+
+const name = prompt("請輸入項目名稱（如：國泰人壽保險、電話費）："); if(!name) return;
+const amount = parseInt(prompt("請輸入扣款金額："), 10); if(isNaN(amount)) return;
+
+if(choice === "1") {
+const day = parseInt(prompt("請輸入每月幾號扣繳 (1-31)："), 10);
+if(isNaN(day) || day < 1 || day > 31) return;
+fixedBills.push({ id: Date.now(), type: "monthly", name, amount, month: 0, day });
+} else {
+const month = parseInt(prompt("請輸入每年幾月扣繳 (1-12)："), 10);
+const day = parseInt(prompt("請輸入幾號扣繳 (1-31)："), 10);
+if(isNaN(month) || month < 1 || month > 12 || isNaN(day) || day < 1 || day > 31) return;
+fixedBills.push({ id: Date.now(), type: "yearly", name, amount, month: month, day });
+}
+saveAll();
+}
+
+function delFixedBill(id) { if(confirm("要刪除這個固定提醒嗎？")) { fixedBills = fixedBills.filter(x => x.id !== id); saveAll(); } }
+
+function showToast(text) {
+const toast = document.getElementById('systemFeedback');
+toast.innerHTML = `<b>${text}</b>`;
+toast.style.display = 'block';
+setTimeout(() => { toast.style.display = 'none'; }, 3000);
+}
+
+function copyTodayToClipboard() {
+const todayStr = new Date().toISOString().split('T')[0];
+const todayEntries = entries.filter(e => e.date === todayStr);
+if(todayEntries.length === 0) { alert("今天還沒有記帳明細可以複製喔！"); return; }
+let text = `📋 【今日記帳明細 ${todayStr}】\n`;
+todayEntries.forEach(e => {
+const catObj = categories[e.type][e.category] || { label: "📦 其他" };
+text += `${e.type==='expense'?'-':'+'} ${catObj.label.slice(2)} | ${e.desc}：$${e.amount}\n`;
+});
+navigator.clipboard.writeText(text).then(() => alert("已複製今日明細！可以打開 LINE 貼給家人或存到備忘錄囉！"));
+}
+
+function exportToCSV() {
+if (entries.length === 0) { alert("目前沒有明細可以匯出。"); return; }
+let csvContent = "\uFEFF日期,類型,分類,金額,備註\n";
+entries.forEach(e => {
+const catObj = categories[e.type][e.category] || { label: "📦 其他" };
+csvContent += `${e.date},${e.type==='expense'?'支出':'收入'},${catObj.label},${e.amount},${e.desc}\n`;
+});
+const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+const link = document.createElement("a"); link.href = URL.createObjectURL(blob);
+link.setAttribute("download", `優雅生活記帳備份_${new Date().toISOString().slice(0,10)}.csv`); link.click();
+}
+
+function render() {
+const now = new Date();
+const currentYear = now.getFullYear();
+const currentMonth = now.getMonth(); // 0-11
+const currentDay = now.getDate();
+
+// 1. 快捷鍵渲染
+const quickTagGrid = document.getElementById('quickTagGrid');
+quickTagGrid.innerHTML = '';
+quickTags.forEach((t, idx) => {
+quickTagGrid.innerHTML += `<button class="quick-tag-btn" onclick="useQuickTag(${idx})">${t.label}<br><span style="font-size:11px; color:${t.type==='income'?'#81C784':'#FFA285'}">$${t.amount}</span></button>`;
+});
+
+// 2. 帳單天眼：支援「每月」與「年繳特定日期」的 7 天內提醒機制
+const billNotify = document.getElementById('billNotification');
+let comingBills = [];
+
+fixedBills.forEach(b => {
+if (b.type === "monthly") {
+if (b.day >= currentDay && b.day <= currentDay + 7) {
+comingBills.push(`${b.name}($${b.amount.toLocaleString()})於 ${b.day} 號`);
+}
+} else if (b.type === "yearly") {
+// 建立今年該帳單的日期物件
+const billDateObj = new Date(currentYear, b.month - 1, b.day);
+const timeDiff = billDateObj.getTime() - now.getTime();
+const daysDiff = Math.ceil(timeDiff / (1000 * 3600 * 24));
+if (daysDiff >= 0 && daysDiff <= 7) {
+comingBills.push(`${b.name}($${b.amount.toLocaleString()})於 ${b.month}/${b.day}`);
+}
+}
+});
+
+if(comingBills.length > 0) {
+billNotify.innerHTML = `💡 <b>溫馨提醒：</b> 未來 7 天內有預期扣款：<span style="color:#FFB74D; font-weight:bold;">${comingBills.join('、')}</span>，記得注意扣款帳戶水位。`;
+} else {
+billNotify.innerHTML = `📅 <b>帳單天眼：</b> 未來 7 天無緊急待繳或年繳保險帳單，水位安穩。`;
+}
+
+// 3. 計算歷史累積總金額（所有收入 - 所有支出）
+let totalAccumulated = 0;
+let mInc = 0, mExp = 0;
+let lastMonthInc = 0, lastMonthExp = 0;
+
+// 計算上個月的年份與月份
+const lastMonthYear = currentMonth === 0 ? currentYear - 1 : currentYear;
+const lastMonth = currentMonth === 0 ? 11 : currentMonth - 1;
+
+entries.forEach(e => {
+const eDate = new Date(e.date);
+const eYear = eDate.getFullYear();
+const eMonth = eDate.getMonth();
+
+// 歷史總累積
+if (e.type === 'income') {
+totalAccumulated += e.amount;
+} else {
+totalAccumulated -= e.amount;
+}
+
+// 本月統計
+if (eYear === currentYear && eMonth === currentMonth) {
+if (e.type === 'income') mInc += e.amount; else mExp += e.amount;
+}
+
+// 上月統計
+if (eYear === lastMonthYear && eMonth === lastMonth) {
+if (e.type === 'income') lastMonthInc += e.amount; else lastMonthExp += e.amount;
+}
+});
+
+document.getElementById('totalWealth').innerText = `NT$ ${totalAccumulated.toLocaleString()}`;
+document.getElementById('monthInc').innerText = `NT$ ${mInc.toLocaleString()}`;
+document.getElementById('monthExp').innerText = `NT$ ${mExp.toLocaleString()}`;
+document.getElementById('monthNet').innerText = `NT$ ${(mInc - mExp).toLocaleString()}`;
+
+// 4. 上月與本月支出對比區塊
+const compareContainer = document.getElementById('compareContainer');
+const diffExp = mExp - lastMonthExp;
+let compareText = "";
+if (lastMonthExp === 0 && mExp === 0) {
+compareText = `<div>上個月與這個月尚無開銷紀錄，繼續保持生活節奏！</div>`;
+} else {
+compareText = `
+<div style="display:flex; justify-content:space-between; margin-bottom: 6px;">
+<span>上月 (${lastMonth + 1}月) 總開銷：</span>
+<b style="color:var(--text);">NT$ ${lastMonthExp.toLocaleString()}</b>
+</div>
+<div style="display:flex; justify-content:space-between; margin-bottom: 8px;">
+<span>本月 (${currentMonth + 1}月) 總開銷：</span>
+<b style="color:var(--expense);">NT$ ${mExp.toLocaleString()}</b>
+</div>
+<div style="border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 8px; font-weight: bold; color: ${diffExp > 0 ? '#FFA285' : '#81C784'};">
+${diffExp > 0 ? `⚠️ 這個月比上個月「多花了」 NT$ ${diffExp.toLocaleString()} 元，稍微留意一下喔！` : `🎉 媽，太棒了！這個月比上個月「省下了」 NT$ ${Math.abs(diffExp).toLocaleString()} 元！`}
+</div>`;
+}
+compareContainer.innerHTML = compareText;
+
+// 5. 定期與年繳帳單頁面渲染
+const fixedGrid = document.getElementById('fixedBillsGrid');
+fixedGrid.innerHTML = '';
+fixedBills.forEach(x => {
+let dateShow = x.type === 'monthly' ? `每月 ${x.day} 日` : `每年 ${x.month}月${x.day}日`;
+fixedGrid.innerHTML += `
+<div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid rgba(255,255,255,0.05);">
+<div>
+<div style="font-weight:bold; color:white;">[${dateShow}] ${x.name}</div>
+<div style="color:#FFAB91; font-size:14px; font-weight:bold; margin-top:2px;">NT$ ${x.amount.toLocaleString()}</div>
+</div>
+<button class="btn-del" onclick="delFixedBill(${x.id})">✕</button>
+</div>`;
+});
+
+// 6. 歷史明細渲染
+const listContainer = document.getElementById('list-container');
+listContainer.innerHTML = '';
+const sorted = [...entries].sort((a,b) => new Date(b.date) - new Date(a.date));
+if(sorted.length === 0) {
+listContainer.innerHTML = `<div style="text-align:center; color:var(--sub); padding:20px 0; font-size:14px;">目前還沒有任何記帳明細喔～</div>`;
+}
+sorted.forEach(e => {
+const catObj = categories[e.type][e.category] || { label: "📦 其他" };
+listContainer.innerHTML += `
+<div class="item-row">
+<div class="item-icon">${catObj.label.slice(0,2)}</div>
+<div style="flex:1;">
+<div style="font-weight:bold; color:white;">${e.desc}</div>
+<div style="font-size:12px; color:var(--sub); margin-top:2px;">${catObj.label.slice(2)} | 📅 ${e.date}</div>
+</div>
+<div style="text-align:right; margin-right:15px; color:${e.type==='expense'?'var(--expense)':'var(--income)'}">
+<b>${e.type==='expense'?'-':'+'} NT$ ${e.amount.toLocaleString()}</b>
+</div>
+<button class="btn-del" style="padding:4px 8px; font-size:11px;" onclick="delEntry(${e.id})">刪</button>
+</div>`;
+});
+
+document.getElementById('sloganText').innerText = `「${warmSlogans[Math.floor(Math.random() * warmSlogans.length)]}」`;
+}
+
+initDatePicker(); renderDropdowns(); render();
+</script>
+</body>
+</html>
